@@ -1,0 +1,2080 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MORTIR 81MM</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Oswald:wght@400;600;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0e100d; font-family: 'Oswald', sans-serif; color: #e2dfd5; }
+
+  #game-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  #game-canvas:active { cursor: grabbing; }
+
+  /* Title Screen */
+  #title-screen {
+    position: fixed; inset: 0; z-index: 1000;
+    background: radial-gradient(circle at 50% 45%, rgba(28,31,24,0.72), rgba(10,12,9,0.96));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px);
+    transition: opacity 0.6s ease;
+  }
+  #title-screen.hidden { opacity: 0; pointer-events: none; }
+  .title-main {
+    font-size: clamp(3rem, 9vw, 6.5rem); font-weight: 700; letter-spacing: 0.22em;
+    color: #d9d2be; text-shadow: 0 8px 30px rgba(0,0,0,0.9), 0 0 2px #8a7e5c;
+    border-top: 3px solid #6b634b; border-bottom: 3px solid #6b634b;
+    padding: 0.25em 0.6em; margin-bottom: 2.2rem;
+  }
+  #btn-start {
+    font-family: 'Oswald', sans-serif; font-size: 1.5rem; letter-spacing: 0.25em;
+    padding: 0.75rem 3.2rem; background: linear-gradient(180deg, #4b533b, #2f3524);
+    color: #f0ebd8; border: 2px solid #8a8368; border-radius: 4px;
+    cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.7);
+    transition: transform 0.15s, background 0.15s, border-color 0.15s;
+  }
+  #btn-start:hover { background: linear-gradient(180deg, #5d6749, #3b422d); border-color: #c2b894; transform: translateY(-2px); }
+  #btn-start:active { transform: translateY(1px); }
+
+  /* Minimal Diegetic HUD */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 20;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 14px;
+  }
+  .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .hud-status {
+    background: rgba(18, 21, 16, 0.75); border: 1px solid rgba(140, 134, 108, 0.45);
+    padding: 6px 12px; border-radius: 4px; font-family: 'Courier Prime', monospace;
+    font-size: 0.85rem; letter-spacing: 0.08em; color: #cfc9b4;
+    display: flex; gap: 14px; align-items: center;
+  }
+  .hud-bar {
+    display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; pointer-events: auto;
+  }
+  .hud-btn {
+    font-family: 'Oswald', sans-serif; font-size: 0.9rem; letter-spacing: 0.1em;
+    padding: 8px 14px; background: rgba(24, 28, 21, 0.85); color: #dcd6c2;
+    border: 1px solid #6e6953; border-radius: 4px; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.5); transition: all 0.15s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .hud-btn:hover { background: rgba(54, 62, 44, 0.92); border-color: #b8af8c; color: #fff; }
+  .hud-btn.active { background: #5a6345; border-color: #e0d6b3; color: #fff; }
+  .hud-btn .key {
+    font-family: 'Courier Prime', monospace; font-size: 0.75rem;
+    background: rgba(0,0,0,0.45); padding: 1px 5px; border-radius: 2px; color: #b7ae8e;
+  }
+
+  /* Center Reticle (minimal dot) */
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(235, 230, 210, 0.65); border: 1px solid rgba(0,0,0,0.6);
+    pointer-events: none; z-index: 15; transition: transform 0.12s, background 0.12s;
+  }
+  #crosshair.hover-interact { transform: translate(-50%, -50%) scale(1.8); background: rgba(240, 200, 90, 0.9); }
+
+  /* Ring Selector Menu (when holding shell) */
+  #ring-menu {
+    position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%);
+    z-index: 30; display: none; flex-direction: column; align-items: center; gap: 8px;
+    background: rgba(18, 21, 16, 0.88); border: 1px solid #7d775e;
+    padding: 10px 14px; border-radius: 6px; box-shadow: 0 8px 25px rgba(0,0,0,0.75);
+  }
+  #ring-menu.visible { display: flex; }
+  .ring-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .ring-btn {
+    font-family: 'Courier Prime', monospace; font-weight: 700; font-size: 0.85rem;
+    padding: 7px 11px; background: #262b21; color: #cfc9b4;
+    border: 1px solid #5c5846; border-radius: 4px; cursor: pointer; transition: all 0.12s;
+  }
+  .ring-btn:hover { background: #3b4232; border-color: #a89f7e; }
+  .ring-btn.selected { background: #786938; border-color: #f0dc95; color: #fff; }
+  .action-row { display: flex; gap: 8px; width: 100%; justify-content: center; }
+  .btn-fire {
+    font-family: 'Oswald', sans-serif; font-size: 0.95rem; letter-spacing: 0.14em;
+    padding: 7px 20px; background: linear-gradient(180deg, #8c3627, #5e2016);
+    color: #fff; border: 1px solid #d47968; border-radius: 4px; cursor: pointer;
+  }
+  .btn-fire:hover { background: linear-gradient(180deg, #a84231, #75291d); }
+  .btn-cancel {
+    font-family: 'Oswald', sans-serif; font-size: 0.85rem; letter-spacing: 0.1em;
+    padding: 7px 14px; background: #2d302a; color: #bbb; border: 1px solid #555; border-radius: 4px; cursor: pointer;
+  }
+
+  /* Optical Sight Overlay ("KEKER") */
+  #sight-overlay {
+    position: fixed; inset: 0; z-index: 40; display: none;
+    background: radial-gradient(circle at 50% 50%, transparent 28%, rgba(8,10,8,0.96) 35%, #050605 100%);
+    pointer-events: none;
+  }
+  #sight-overlay.visible { display: block; }
+  #sight-reticle {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(62vmin, 480px); height: min(62vmin, 480px);
+    border-radius: 50%; border: 6px solid #1c2019;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.85), 0 0 0 2px #3c4236;
+  }
+  .sight-controls {
+    position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; display: flex; gap: 16px; flex-wrap: wrap; justify-content: center;
+    background: rgba(16, 19, 15, 0.9); border: 1px solid #6c6752;
+    padding: 10px 16px; border-radius: 6px;
+  }
+  .dial-box { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .dial-label { font-size: 0.75rem; letter-spacing: 0.15em; color: #a8a28c; }
+  .dial-val {
+    font-family: 'Courier Prime', monospace; font-size: 1.35rem; font-weight: 700;
+    color: #e6d79c; background: #0c0e0b; padding: 3px 12px; border: 1px solid #4d4a3c;
+    border-radius: 3px; min-width: 102px; text-align: center;
+  }
+  .dial-btns { display: flex; gap: 4px; }
+  .dial-btn {
+    font-family: 'Courier Prime', monospace; font-size: 0.8rem; font-weight: 700;
+    padding: 4px 8px; background: #2c3126; color: #ddd; border: 1px solid #5e5a49;
+    border-radius: 3px; cursor: pointer;
+  }
+  .dial-btn:hover { background: #434a3a; border-color: #b8af8c; }
+  .bubble-level {
+    width: 70px; height: 14px; background: #1d2b1a; border: 1px solid #556b4d;
+    border-radius: 7px; position: relative; overflow: hidden;
+  }
+  .bubble-dot {
+    width: 16px; height: 10px; background: radial-gradient(circle, #c8ff8c, #68b837);
+    border-radius: 50%; position: absolute; top: 1px; left: 50%; transform: translateX(-50%);
+  }
+
+  /* Binoculars Overlay ("TEROPONG") */
+  #bino-overlay {
+    position: fixed; inset: 0; z-index: 38; display: none; pointer-events: none;
+  }
+  #bino-overlay.visible { display: block; }
+  #bino-svg { width: 100%; height: 100%; }
+  #bino-compass {
+    position: fixed; top: 22px; left: 50%; transform: translateX(-50%);
+    background: rgba(12, 15, 11, 0.82); border: 1px solid #6b6852;
+    padding: 4px 16px; border-radius: 4px; font-family: 'Courier Prime', monospace;
+    font-size: 1.05rem; color: #e0d6b3; letter-spacing: 0.15em;
+  }
+
+  /* Topographic Map Overlay (SKALA 1:10) */
+  #map-overlay {
+    position: fixed; inset: 0; z-index: 60; display: none;
+    background: rgba(8, 10, 8, 0.88); align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  #map-overlay.visible { display: flex; }
+  #map-container {
+    position: relative; width: min(94vw, 960px); height: min(86vh, 760px);
+    background: #d8cca8; border: 6px solid #3a3324; border-radius: 6px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.9); overflow: hidden;
+  }
+  #map-canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  #map-canvas:active { cursor: grabbing; }
+  .map-tools {
+    position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 5;
+  }
+  .map-tool-btn {
+    font-family: 'Oswald', sans-serif; font-size: 0.85rem; letter-spacing: 0.08em;
+    padding: 6px 12px; background: rgba(30, 27, 20, 0.9); color: #ede5cc;
+    border: 1px solid #8a7f61; border-radius: 4px; cursor: pointer;
+  }
+  .map-tool-btn:hover { background: #4a4332; }
+
+  /* Firing Table Book Overlay ("BUKU TABEL TEMBAK") */
+  #book-overlay {
+    position: fixed; inset: 0; z-index: 65; display: none;
+    background: rgba(8, 10, 8, 0.88); align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  #book-overlay.visible { display: flex; }
+  #book-modal {
+    width: min(94vw, 880px); height: min(86vh, 700px);
+    background: #e5dbb9; color: #241f16; border: 6px solid #3d3322; border-radius: 6px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.92); display: flex; flex-direction: column;
+    overflow: hidden; font-family: 'Courier Prime', monospace;
+  }
+  .book-header {
+    background: #2f2a1f; color: #e5dbb9; padding: 10px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 2px solid #6b5e43;
+  }
+  .book-title { font-family: 'Oswald', sans-serif; font-size: 1.2rem; letter-spacing: 0.16em; }
+  .book-tabs {
+    display: flex; flex-wrap: wrap; background: #c9bc93; border-bottom: 2px solid #8c7d5b;
+    padding: 6px 8px 0; gap: 4px;
+  }
+  .book-tab {
+    font-family: 'Oswald', sans-serif; font-size: 0.85rem; letter-spacing: 0.08em;
+    padding: 6px 12px; background: #b5a67c; color: #2b2519;
+    border: 1px solid #7d6f50; border-bottom: none; border-radius: 4px 4px 0 0; cursor: pointer;
+  }
+  .book-tab.active { background: #e5dbb9; color: #120f0a; font-weight: 700; transform: translateY(1px); }
+  .book-body { flex: 1; overflow-y: auto; padding: 14px 18px; }
+  table.firing-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  table.firing-table th, table.firing-table td {
+    border: 1px solid #8f8264; padding: 5px 7px; text-align: center;
+  }
+  table.firing-table th { background: #d4c69e; font-weight: 700; position: sticky; top: 0; }
+  table.firing-table tr:nth-child(even) { background: rgba(0,0,0,0.04); }
+
+  /* Notepad + Calculator Tab */
+  .notes-calc-grid { display: grid; grid-template-columns: 1fr 240px; gap: 16px; height: 100%; }
+  @media (max-width: 680px) { .notes-calc-grid { grid-template-columns: 1fr; } }
+  #field-notes {
+    width: 100%; height: 100%; min-height: 280px; resize: none;
+    background: repeating-linear-gradient(#efe7ca, #efe7ca 27px, #b8ad8d 28px);
+    border: 1px solid #8a7e60; padding: 8px 12px; font-family: 'Courier Prime', monospace;
+    font-size: 0.95rem; line-height: 28px; color: #1d1a14; outline: none;
+  }
+  .calc-box {
+    background: #2b2e28; padding: 12px; border-radius: 6px; border: 2px solid #4a4e44;
+    display: flex; flex-direction: column; gap: 8px; height: fit-content;
+  }
+  #calc-display {
+    background: #9aa88c; color: #141c10; font-family: 'Courier Prime', monospace;
+    font-size: 1.35rem; font-weight: 700; text-align: right; padding: 8px 10px;
+    border: 2px inset #5c6653; border-radius: 3px; overflow: hidden;
+  }
+  .calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .calc-key {
+    font-family: 'Courier Prime', monospace; font-size: 1rem; font-weight: 700;
+    padding: 10px 0; background: #44483f; color: #f0ece0; border: 1px solid #666b5e;
+    border-radius: 4px; cursor: pointer;
+  }
+  .calc-key:hover { background: #5a5f53; }
+  .calc-key.op { background: #6b5d3b; }
+  .calc-key.eq { background: #7d3c2b; grid-column: span 2; }
+  .calc-key.clr { background: #5c2a22; }
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+<div id="crosshair"></div>
+
+<!-- Title Screen -->
+<div id="title-screen">
+  <div class="title-main">MORTIR 81MM</div>
+  <button id="btn-start">MULAI</button>
+</div>
+
+<!-- Minimal Diegetic HUD -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-status">
+      <span id="hud-bases">MARKAS: 0 / 6</span>
+      <span id="hud-ammo">AMUNISI: 48</span>
+    </div>
+    <div class="hud-status" id="hud-state-badge" style="display:none;"></div>
+  </div>
+
+  <div class="hud-bar">
+    <button class="hud-btn" id="btn-map"><span class="key">M</span> PETA</button>
+    <button class="hud-btn" id="btn-book"><span class="key">B</span> BUKU</button>
+    <button class="hud-btn" id="btn-sight"><span class="key">Q</span> BIDIK</button>
+    <button class="hud-btn" id="btn-bino"><span class="key">E</span> TEROPONG</button>
+    <button class="hud-btn" id="btn-ammo"><span class="key">R</span> AMUNISI</button>
+  </div>
+</div>
+
+<!-- Charge Ring Selector (when holding shell) -->
+<div id="ring-menu">
+  <div class="ring-row">
+    <button class="ring-btn" data-ring="0">0 RING</button>
+    <button class="ring-btn" data-ring="1">1 RING</button>
+    <button class="ring-btn selected" data-ring="2">2 RING</button>
+    <button class="ring-btn" data-ring="3">3 RING</button>
+    <button class="ring-btn" data-ring="4">4 RING</button>
+  </div>
+  <div class="action-row">
+    <button class="btn-fire" id="btn-load-fire">MASUKKAN &amp; TEMBAK</button>
+    <button class="btn-cancel" id="btn-put-back">BATAL</button>
+  </div>
+</div>
+
+<!-- Optical Sight Overlay (KEKER) -->
+<div id="sight-overlay">
+  <div id="sight-reticle">
+    <svg viewBox="0 0 400 400" width="100%" height="100%">
+      <circle cx="200" cy="200" r="196" fill="none" stroke="rgba(20,24,18,0.8)" stroke-width="8"/>
+      <line x1="200" y1="20" x2="200" y2="380" stroke="rgba(18,22,16,0.9)" stroke-width="1.5"/>
+      <line x1="20" y1="200" x2="380" y2="200" stroke="rgba(18,22,16,0.9)" stroke-width="1.5"/>
+      <!-- Mil ticks -->
+      <g stroke="rgba(18,22,16,0.85)" stroke-width="1.2">
+        <line x1="160" y1="194" x2="160" y2="206"/><line x1="120" y1="192" x2="120" y2="208"/>
+        <line x1="80" y1="194" x2="80" y2="206"/><line x1="240" y1="194" x2="240" y2="206"/>
+        <line x1="280" y1="192" x2="280" y2="208"/><line x1="320" y1="194" x2="320" y2="206"/>
+        <line x1="194" y1="160" x2="206" y2="160"/><line x1="192" y1="120" x2="208" y2="120"/>
+        <line x1="194" y1="240" x2="206" y2="240"/><line x1="192" y1="280" x2="208" y2="280"/>
+      </g>
+      <circle cx="200" cy="200" r="16" fill="none" stroke="rgba(18,22,16,0.7)" stroke-width="1"/>
+    </svg>
+  </div>
+  <div class="sight-controls">
+    <div class="dial-box">
+      <div class="dial-label">AZIMUT</div>
+      <div class="dial-val" id="sight-az-val">000.0°</div>
+      <div class="dial-btns">
+        <button class="dial-btn" data-adj="az" data-step="-5">-5°</button>
+        <button class="dial-btn" data-adj="az" data-step="-1">-1°</button>
+        <button class="dial-btn" data-adj="az" data-step="-0.1">-0.1°</button>
+        <button class="dial-btn" data-adj="az" data-step="0.1">+0.1°</button>
+        <button class="dial-btn" data-adj="az" data-step="1">+1°</button>
+        <button class="dial-btn" data-adj="az" data-step="5">+5°</button>
+      </div>
+    </div>
+    <div class="dial-box" style="justify-content:center;">
+      <div class="dial-label">NIVEL</div>
+      <div class="bubble-level"><div class="bubble-dot" id="bubble-x"></div></div>
+      <div class="bubble-level"><div class="bubble-dot" id="bubble-y"></div></div>
+    </div>
+    <div class="dial-box">
+      <div class="dial-label">ELEVASI</div>
+      <div class="dial-val" id="sight-el-val">60.0°</div>
+      <div class="dial-btns">
+        <button class="dial-btn" data-adj="el" data-step="-5">-5°</button>
+        <button class="dial-btn" data-adj="el" data-step="-1">-1°</button>
+        <button class="dial-btn" data-adj="el" data-step="-0.1">-0.1°</button>
+        <button class="dial-btn" data-adj="el" data-step="0.1">+0.1°</button>
+        <button class="dial-btn" data-adj="el" data-step="1">+1°</button>
+        <button class="dial-btn" data-adj="el" data-step="5">+5°</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Binoculars Overlay (TEROPONG) -->
+<div id="bino-overlay">
+  <div id="bino-compass">000° U</div>
+  <svg id="bino-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <mask id="bino-mask">
+        <rect width="1000" height="600" fill="white"/>
+        <circle cx="370" cy="300" r="230" fill="black"/>
+        <circle cx="630" cy="300" r="230" fill="black"/>
+      </mask>
+    </defs>
+    <rect width="1000" height="600" fill="#050605" mask="url(#bino-mask)"/>
+    <g stroke="rgba(25,28,22,0.85)" stroke-width="1.2">
+      <line x1="200" y1="300" x2="800" y2="300"/>
+      <line x1="500" y1="120" x2="500" y2="480"/>
+      <line x1="460" y1="292" x2="460" y2="308"/><line x1="420" y1="288" x2="420" y2="312"/>
+      <line x1="380" y1="292" x2="380" y2="308"/><line x1="340" y1="288" x2="340" y2="312"/>
+      <line x1="540" y1="292" x2="540" y2="308"/><line x1="580" y1="288" x2="580" y2="312"/>
+      <line x1="620" y1="292" x2="620" y2="308"/><line x1="660" y1="288" x2="660" y2="312"/>
+      <line x1="492" y1="260" x2="508" y2="260"/><line x1="488" y1="220" x2="512" y2="220"/>
+      <line x1="492" y1="340" x2="508" y2="340"/><line x1="488" y1="380" x2="512" y2="380"/>
+    </g>
+  </svg>
+</div>
+
+<!-- Topographic Map Overlay (SKALA 1:10) -->
+<div id="map-overlay">
+  <div id="map-container">
+    <canvas id="map-canvas"></canvas>
+    <div class="map-tools">
+      <button class="map-tool-btn" id="map-zoom-in">+</button>
+      <button class="map-tool-btn" id="map-zoom-out">-</button>
+      <button class="map-tool-btn" id="map-reset-ruler">BUSUR</button>
+      <button class="map-tool-btn" id="map-close">TUTUP [M]</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firing Table Book Overlay (BUKU TABEL TEMBAK) -->
+<div id="book-overlay">
+  <div id="book-modal">
+    <div class="book-header">
+      <div class="book-title">BUKU TABEL TEMBAK — MORTIR 81MM</div>
+      <button class="map-tool-btn" id="book-close">TUTUP [B]</button>
+    </div>
+    <div class="book-tabs" id="book-tabs">
+      <button class="book-tab active" data-tab="0">0 RING</button>
+      <button class="book-tab" data-tab="1">1 RING</button>
+      <button class="book-tab" data-tab="2">2 RING</button>
+      <button class="book-tab" data-tab="3">3 RING</button>
+      <button class="book-tab" data-tab="4">4 RING</button>
+      <button class="book-tab" data-tab="notes">CATATAN &amp; KALKULATOR</button>
+    </div>
+    <div class="book-body" id="book-body"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. CONSTANTS & BALLISTIC PHYSICS ENGINE (RK4)
+// ============================================================================
+const GRAVITY = 9.81;
+const DRAG_K = 0.00045; // Quadratic air drag coefficient
+const RING_VELOCITIES = [42.0, 60.0, 76.0, 91.0, 106.0]; // m/s for 0..4 rings
+const SOUND_SPEED = 343.0; // m/s
+const WORLD_SIZE = 1600;
+
+// Real wind vector in m/s (randomized per session)
+const WIND_SPEED = +(2.5 + Math.random() * 6.5).toFixed(1); // 2.5 - 9.0 m/s
+const WIND_FROM_DEG = Math.floor(Math.random() * 360); // Direction wind blows FROM (meteorological)
+// Wind velocity vector (direction wind blows TO)
+const windToRad = ((WIND_FROM_DEG + 180) % 360) * Math.PI / 180;
+const WIND_VEC = {
+  x: Math.sin(windToRad) * WIND_SPEED,
+  y: 0,
+  z: -Math.cos(windToRad) * WIND_SPEED // North is -Z
+};
+
+// Deterministic 3D undulating warzone terrain heightfield
+function getTerrainHeight(x, z) {
+  // Flatten mortar pit plateau around (0, 0)
+  const distFromCenter = Math.hypot(x, z);
+  const raw =
+    Math.sin(x * 0.0055) * Math.cos(z * 0.0048) * 26 +
+    Math.sin(x * 0.012 + 1.3) * Math.sin(z * 0.011 - 0.7) * 12 +
+    Math.cos((x + z) * 0.0032) * 18 +
+    Math.sin(x * 0.025) * Math.cos(z * 0.023) * 3.5 +
+    32; // base altitude ~32m
+
+  // Smooth plateau at mortar position (0,0) -> altitude 42.0m
+  const pitTarget = 42.0;
+  if (distFromCenter < 18) return pitTarget;
+  if (distFromCenter < 48) {
+    const t = (distFromCenter - 18) / 30;
+    const smooth = t * t * (3 - 2 * t);
+    return pitTarget * (1 - smooth) + raw * smooth;
+  }
+  return raw;
+}
+
+// RK4 Single Step for 3D projectile
+function rk4Step(state, dt, windX, windZ) {
+  const deriv = (s) => {
+    const vrx = s.vx - windX;
+    const vry = s.vy;
+    const vrz = s.vz - windZ;
+    const vrel = Math.hypot(vrx, vry, vrz);
+    return {
+      x: s.vx, y: s.vy, z: s.vz,
+      vx: -DRAG_K * vrel * vrx,
+      vy: -GRAVITY - DRAG_K * vrel * vry,
+      vz: -DRAG_K * vrel * vrz
+    };
+  };
+  const k1 = deriv(state);
+  const s2 = {
+    x: state.x + 0.5*dt*k1.x, y: state.y + 0.5*dt*k1.y, z: state.z + 0.5*dt*k1.z,
+    vx: state.vx + 0.5*dt*k1.vx, vy: state.vy + 0.5*dt*k1.vy, vz: state.vz + 0.5*dt*k1.vz
+  };
+  const k2 = deriv(s2);
+  const s3 = {
+    x: state.x + 0.5*dt*k2.x, y: state.y + 0.5*dt*k2.y, z: state.z + 0.5*dt*k2.z,
+    vx: state.vx + 0.5*dt*k2.vx, vy: state.vy + 0.5*dt*k2.vy, vz: state.vz + 0.5*dt*k2.vz
+  };
+  const k3 = deriv(s3);
+  const s4 = {
+    x: state.x + dt*k3.x, y: state.y + dt*k3.y, z: state.z + dt*k3.z,
+    vx: state.vx + dt*k3.vx, vy: state.vy + dt*k3.vy, vz: state.vz + dt*k3.vz
+  };
+  const k4 = deriv(s4);
+  return {
+    x: state.x + (dt/6)*(k1.x + 2*k2.x + 2*k3.x + k4.x),
+    y: state.y + (dt/6)*(k1.y + 2*k2.y + 2*k3.y + k4.y),
+    z: state.z + (dt/6)*(k1.z + 2*k2.z + 2*k3.z + k4.z),
+    vx: state.vx + (dt/6)*(k1.vx + 2*k2.vx + 2*k3.vx + k4.vx),
+    vy: state.vy + (dt/6)*(k1.vy + 2*k2.vy + 2*k3.vy + k4.vy),
+    vz: state.vz + (dt/6)*(k1.vz + 2*k2.vz + 2*k3.vz + k4.vz)
+  };
+}
+
+// Simulate flat-plane trajectory for firing table generation (firing North: az = 0 -> -Z)
+function simulateFlatTrajectory(v0, elevDeg, targetDeltaH = 0, crossWind = 0, headWind = 0) {
+  const rad = elevDeg * Math.PI / 180;
+  let s = { x: 0, y: 0, z: 0, vx: 0, vy: v0 * Math.sin(rad), vz: -v0 * Math.cos(rad) };
+  const dt = 0.04;
+  let t = 0;
+  let prev = s;
+  while (t < 80) {
+    prev = s;
+    s = rk4Step(s, dt, crossWind, headWind); // headWind > 0 blows +Z (against -Z)
+    t += dt;
+    if (s.vy < 0 && s.y <= targetDeltaH) {
+      // Linear interpolate exact crossing
+      const frac = (prev.y - targetDeltaH) / Math.max(0.0001, prev.y - s.y);
+      const ix = prev.x + (s.x - prev.x) * frac;
+      const iz = prev.z + (s.z - prev.z) * frac;
+      const it = (t - dt) + dt * frac;
+      return { range: -iz, driftX: ix, time: it };
+    }
+  }
+  return { range: 0, driftX: 0, time: 0 };
+}
+
+// Precompute Firing Tables for Rings 0..4 using exact RK4
+const FIRING_TABLES = [];
+function buildFiringTables() {
+  for (let ring = 0; ring <= 4; ring++) {
+    const v0 = RING_VELOCITIES[ring];
+    const rows = [];
+    // Step elevation from 84° down to 46° in 2° increments
+    for (let el = 84; el >= 46; el -= 2) {
+      const base = simulateFlatTrajectory(v0, el, 0, 0, 0);
+      const basePlus1 = simulateFlatTrajectory(v0, el + 1, 0, 0, 0);
+      const dRangePerDeg = base.range - basePlus1.range; // positive m per 1 deg lower
+
+      // Elevation correction for +10m target height
+      const higher = simulateFlatTrajectory(v0, el, 10, 0, 0);
+      const rangeLoss = base.range - higher.range;
+      const corrElevPer10m = dRangePerDeg > 0.1 ? -(rangeLoss / dRangePerDeg) : 0;
+
+      // Crosswind 1 m/s -> azimuth drift in degrees
+      const cw = simulateFlatTrajectory(v0, el, 0, 1.0, 0);
+      const driftDeg = Math.atan2(cw.driftX, Math.max(1, cw.range)) * 180 / Math.PI;
+
+      // Headwind 1 m/s -> range change in meters
+      const hw = simulateFlatTrajectory(v0, el, 0, 0, 1.0);
+      const hwRangeDiff = hw.range - base.range;
+
+      rows.push({
+        range: Math.round(base.range),
+        elev: el.toFixed(1),
+        time: base.time.toFixed(1),
+        corrH10: (corrElevPer10m >= 0 ? '+' : '') + corrElevPer10m.toFixed(2) + '°',
+        corrCW: driftDeg.toFixed(2) + '°',
+        corrHW: hwRangeDiff.toFixed(1) + ' m'
+      });
+    }
+    FIRING_TABLES.push(rows);
+  }
+}
+buildFiringTables();
+
+// ============================================================================
+// 2. PROCEDURAL WEB AUDIO API SOUND ENGINE
+// ============================================================================
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.noiseBuffer = null;
+    this.windGain = null;
+  }
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AC();
+    // Create 2s white noise buffer
+    const len = this.ctx.sampleRate * 2;
+    this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    this.startWindAmbience();
+    this.scheduleDistantRumble();
+  }
+  startWindAmbience() {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 260 + WIND_SPEED * 28;
+    filter.Q.value = 2.2;
+    this.windGain = this.ctx.createGain();
+    this.windGain.gain.value = 0.03 + WIND_SPEED * 0.008;
+    src.connect(filter).connect(this.windGain).connect(this.ctx.destination);
+    src.start();
+  }
+  scheduleDistantRumble() {
+    setTimeout(() => {
+      if (this.ctx && this.ctx.state === 'running') {
+        this.playExplosion(0.12, 180);
+      }
+      this.scheduleDistantRumble();
+    }, 12000 + Math.random() * 18000);
+  }
+  playClick(freq = 900, dur = 0.04, vol = 0.15) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.4, this.ctx.currentTime + dur);
+    g.gain.setValueAtTime(vol, this.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+    osc.connect(g).connect(this.ctx.destination);
+    osc.start(); osc.stop(this.ctx.currentTime + dur);
+  }
+  playMetalPickup() {
+    this.playClick(520, 0.09, 0.22);
+    setTimeout(() => this.playClick(780, 0.06, 0.14), 60);
+  }
+  playRingSnap() {
+    this.playClick(1350, 0.035, 0.18);
+  }
+  playPaper() {
+    if (!this.ctx) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'highpass'; f.frequency.value = 1800;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.08, this.ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.14);
+    src.connect(f).connect(g).connect(this.ctx.destination);
+    src.start(); src.stop(this.ctx.currentTime + 0.15);
+  }
+  playBarrelSlide() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.38);
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = 480;
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    osc.connect(f).connect(g).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + 0.42);
+  }
+  playMortarThoom() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Deep metallic thump
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(155, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.45);
+    g.gain.setValueAtTime(0.85, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    osc.connect(g).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + 0.58);
+
+    // Blast noise burst
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(1200, now);
+    f.frequency.exponentialRampToValueAtTime(160, now + 0.6);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.65, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    src.connect(f).connect(ng).connect(this.ctx.destination);
+    src.start(now); src.stop(now + 0.7);
+  }
+  playExplosion(vol = 0.7, cutoff = 500) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(cutoff, now);
+    f.frequency.exponentialRampToValueAtTime(75, now + 1.4);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+    src.connect(f).connect(g).connect(this.ctx.destination);
+    src.start(now); src.stop(now + 1.55);
+
+    const osc = this.ctx.createOscillator();
+    const og = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(75, now);
+    osc.frequency.exponentialRampToValueAtTime(22, now + 0.8);
+    og.gain.setValueAtTime(vol * 0.7, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+    osc.connect(og).connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + 0.95);
+  }
+}
+const sfx = new SoundEngine();
+
+// ============================================================================
+// 3. THREE.JS SCENE, TERRAIN, MORTAR PIT, ENEMY BASES & ORGANIC 3D HANDS
+// ============================================================================
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x6e7366);
+scene.fog = new THREE.FogExp2(0x6e7366, 0.00095);
+
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.05, 2200);
+const pitY = getTerrainHeight(0, 0);
+camera.position.set(-0.65, pitY + 1.58, 1.35);
+scene.add(camera);
+
+// Lighting (Dramatic Golden-Hour / Overcast War Sky)
+const hemiLight = new THREE.HemisphereLight(0xb8c2a8, 0x3b382c, 0.75);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xffdfb0, 1.35);
+sunLight.position.set(220, 180, -140);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 700;
+const d = 140;
+sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+scene.add(sunLight);
+
+// 3D Terrain Mesh (1600m x 1600m)
+const terrainGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 140, 140);
+terrainGeo.rotateX(-Math.PI / 2);
+const posAttr = terrainGeo.attributes.position;
+const colors = [];
+const cGrass = new THREE.Color(0x464f33);
+const cDirt = new THREE.Color(0x5c503c);
+const cRock = new THREE.Color(0x616058);
+const cTemp = new THREE.Color();
+
+for (let i = 0; i < posAttr.count; i++) {
+  const vx = posAttr.getX(i);
+  const vz = posAttr.getZ(i);
+  const vy = getTerrainHeight(vx, vz);
+  posAttr.setY(i, vy);
+
+  const noise = Math.sin(vx * 0.07) * Math.cos(vz * 0.07) * 0.5 + 0.5;
+  if (vy > 58) cTemp.copy(cRock).lerp(cDirt, noise * 0.4);
+  else if (vy < 24) cTemp.copy(cDirt).lerp(cGrass, noise * 0.5);
+  else cTemp.copy(cGrass).lerp(cDirt, noise * 0.45);
+  colors.push(cTemp.r, cTemp.g, cTemp.b);
+}
+terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+terrainGeo.computeVertexNormals();
+const terrainMat = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.94, metalness: 0.04
+});
+const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+terrainMesh.receiveShadow = true;
+scene.add(terrainMesh);
+
+// Scattered Trees & Boulders
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2f22, roughness: 0.9 });
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e3b22, roughness: 0.85 });
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x575750, roughness: 0.92 });
+for (let i = 0; i < 240; i++) {
+  const ang = Math.random() * Math.PI * 2;
+  const dist = 32 + Math.random() * 720;
+  const tx = Math.cos(ang) * dist;
+  const tz = Math.sin(ang) * dist;
+  const ty = getTerrainHeight(tx, tz);
+  if (Math.random() < 0.72) {
+    const tree = new THREE.Group();
+    const h = 4 + Math.random() * 5;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, h * 0.45, 6), trunkMat);
+    trunk.position.y = h * 0.22;
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.6 + Math.random() * 1.1, h * 0.8, 7), leafMat);
+    crown.position.y = h * 0.65;
+    tree.add(trunk, crown);
+    tree.position.set(tx, ty, tz);
+    scene.add(tree);
+  } else {
+    const r = 0.8 + Math.random() * 2.2;
+    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
+    boulder.scale.set(1.2, 0.7, 1.0);
+    boulder.position.set(tx, ty + r * 0.3, tz);
+    boulder.rotation.set(Math.random(), Math.random(), Math.random());
+    scene.add(boulder);
+  }
+}
+
+// ============================================================================
+// 4. PLAYER MORTAR PIT (POS MORTIR), AMMO CRATE, WINDSOCK & 81MM MORTAR
+// ============================================================================
+const interactables = [];
+
+// Circular Sandbag Emplacement
+const sandbagMat = new THREE.MeshStandardMaterial({ color: 0x8c7f5e, roughness: 0.95 });
+const sandbagGeo = new THREE.CylinderGeometry(0.24, 0.26, 0.72, 8);
+sandbagGeo.rotateZ(Math.PI / 2);
+for (let layer = 0; layer < 3; layer++) {
+  const count = 24;
+  const radius = 3.3 + (layer % 2) * 0.08;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + layer * 0.13;
+    // Leave small entrance gap at South-West
+    if (a > 2.2 && a < 2.65 && layer > 0) continue;
+    const bag = new THREE.Mesh(sandbagGeo, sandbagMat);
+    bag.position.set(Math.cos(a) * radius, pitY + 0.18 + layer * 0.34, Math.sin(a) * radius);
+    bag.rotation.y = -a + Math.PI / 2;
+    bag.scale.set(1, 0.72, 1.15);
+    bag.castShadow = true; bag.receiveShadow = true;
+    scene.add(bag);
+  }
+}
+
+// Wooden Ammo Crate with visible 81mm Mortar Shells
+const crateGroup = new THREE.Group();
+crateGroup.position.set(1.45, pitY + 0.3, 0.85);
+crateGroup.rotation.y = -0.45;
+const woodMat = new THREE.MeshStandardMaterial({ color: 0x4f432b, roughness: 0.88 });
+const crateBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.56, 0.68), woodMat);
+crateBase.castShadow = true; crateBase.receiveShadow = true;
+crateBase.userData = { interact: 'ammo' };
+crateGroup.add(crateBase);
+interactables.push(crateBase);
+
+// Helper to build a detailed 81mm Mortar Shell Mesh
+function createShellMesh(ringCount = 0) {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3d4732, roughness: 0.55, metalness: 0.35 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb89b4b, roughness: 0.35, metalness: 0.75 });
+  const finMat = new THREE.MeshStandardMaterial({ color: 0x2a2d28, roughness: 0.5, metalness: 0.6 });
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0xd9c796, roughness: 0.75 });
+
+  // Teardrop warhead
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.12, 16), bodyMat);
+  nose.position.y = 0.16;
+  const fuze = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.045, 12), brassMat);
+  fuze.position.y = 0.235;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.16, 16), bodyMat);
+  body.position.y = 0.02;
+  const taper = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.014, 0.09, 14), bodyMat);
+  taper.position.y = -0.105;
+  // Tail boom
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.16, 12), finMat);
+  boom.position.y = -0.22;
+
+  // Tail fins
+  for (let i = 0; i < 6; i++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.065, 0.036), finMat);
+    const a = (i / 6) * Math.PI * 2;
+    fin.position.set(Math.cos(a) * 0.024, -0.27, Math.sin(a) * 0.024);
+    fin.rotation.y = -a;
+    g.add(fin);
+  }
+  g.add(nose, fuze, body, taper, boom);
+
+  // Propellant Charge Rings (0..4)
+  g.userData.rings = [];
+  for (let r = 0; r < 4; r++) {
+    const torus = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.008, 8, 16, Math.PI * 1.65), ringMat);
+    torus.rotation.x = Math.PI / 2;
+    torus.position.y = -0.155 - r * 0.022;
+    torus.visible = r < ringCount;
+    g.add(torus);
+    g.userData.rings.push(torus);
+  }
+  return g;
+}
+
+// Populate shells on top of crate
+for (let i = 0; i < 5; i++) {
+  const s = createShellMesh(0);
+  s.rotation.z = Math.PI / 2;
+  s.position.set(-0.35 + i * 0.17, 0.33, (i % 2) * 0.12 - 0.06);
+  crateGroup.add(s);
+}
+scene.add(crateGroup);
+
+// Physical Windsock (Kantong Angin) + Anemometer/Compass Plate
+const windPoleGroup = new THREE.Group();
+windPoleGroup.position.set(-2.9, pitY, -1.7);
+const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b3d38, metalness: 0.6, roughness: 0.5 });
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 3.4, 10), poleMat);
+pole.position.y = 1.7;
+windPoleGroup.add(pole);
+
+const sockPivot = new THREE.Group();
+sockPivot.position.set(0, 3.25, 0);
+sockPivot.rotation.y = Math.atan2(WIND_VEC.x, WIND_VEC.z);
+const sockSegs = [];
+for (let i = 0; i < 5; i++) {
+  const r1 = 0.16 - i * 0.022;
+  const r2 = 0.16 - (i + 1) * 0.022;
+  const seg = new THREE.Mesh(
+    new THREE.CylinderGeometry(r1, r2, 0.24, 10, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: i % 2 === 0 ? 0xc94e2a : 0xe0d8c3, side: THREE.DoubleSide, roughness: 0.8
+    })
+  );
+  seg.rotation.x = Math.PI / 2;
+  seg.position.z = 0.16 + i * 0.23;
+  sockPivot.add(seg);
+  sockSegs.push(seg);
+}
+windPoleGroup.add(sockPivot);
+
+// Physical Wind/Compass Dial Plate mounted on pole at eye level
+const dialCanvas = document.createElement('canvas');
+dialCanvas.width = 256; dialCanvas.height = 256;
+const dctx = dialCanvas.getContext('2d');
+dctx.fillStyle = '#1b1f18'; dctx.fillRect(0, 0, 256, 256);
+dctx.strokeStyle = '#8c8468'; dctx.lineWidth = 6; dctx.strokeRect(6, 6, 244, 244);
+dctx.fillStyle = '#dcd4ba'; dctx.font = 'bold 22px Courier New'; dctx.textAlign = 'center';
+dctx.fillText('ANGIN / KOMPAS', 128, 36);
+// Compass circle
+dctx.beginPath(); dctx.arc(128, 128, 62, 0, Math.PI * 2);
+dctx.strokeStyle = '#a89f80'; dctx.lineWidth = 3; dctx.stroke();
+dctx.font = 'bold 16px Courier New';
+dctx.fillText('U', 128, 82); dctx.fillText('S', 128, 184);
+dctx.fillText('T', 178, 134); dctx.fillText('B', 78, 134);
+// Wind arrow (direction wind blows FROM)
+dctx.save();
+dctx.translate(128, 128);
+dctx.rotate(WIND_FROM_DEG * Math.PI / 180);
+dctx.strokeStyle = '#e85d38'; dctx.lineWidth = 5;
+dctx.beginPath(); dctx.moveTo(0, -48); dctx.lineTo(0, 38); dctx.stroke();
+dctx.fillStyle = '#e85d38';
+dctx.beginPath(); dctx.moveTo(0, 46); dctx.lineTo(-9, 28); dctx.lineTo(9, 28); dctx.fill();
+dctx.restore();
+dctx.fillStyle = '#f0dc95'; dctx.font = 'bold 22px Courier New';
+dctx.fillText(`${WIND_SPEED.toFixed(1)} m/s | ${String(WIND_FROM_DEG).padStart(3,'0')}°`, 128, 228);
+
+const dialTex = new THREE.CanvasTexture(dialCanvas);
+const dialPlate = new THREE.Mesh(
+  new THREE.BoxGeometry(0.46, 0.46, 0.04),
+  new THREE.MeshStandardMaterial({ map: dialTex, roughness: 0.6 })
+);
+dialPlate.position.set(0.26, 1.45, 0.15);
+dialPlate.rotation.y = 0.65;
+windPoleGroup.add(dialPlate);
+scene.add(windPoleGroup);
+
+// Detailed 3D 81mm Mortar Assembly
+const mortarState = {
+  azimuth: 0.0,   // 0° = North (-Z), 90° = East (+X)
+  elevation: 62.0 // 45.0° to 85.0°
+};
+const mortarRoot = new THREE.Group();
+mortarRoot.position.set(0, pitY, 0);
+scene.add(mortarRoot);
+
+const steelMat = new THREE.MeshStandardMaterial({ color: 0x353b31, roughness: 0.48, metalness: 0.68 });
+const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x222620, roughness: 0.42, metalness: 0.78 });
+
+// Ribbed Baseplate
+const baseplate = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.1, 16), darkSteelMat);
+baseplate.position.y = 0.05;
+baseplate.receiveShadow = true; baseplate.castShadow = true;
+mortarRoot.add(baseplate);
+
+// Rotating Azimuth Turret
+const mortarYawGroup = new THREE.Group();
+mortarRoot.add(mortarYawGroup);
+
+// Pitching Barrel Group
+const mortarPitchGroup = new THREE.Group();
+mortarPitchGroup.position.set(0, 0.12, 0);
+mortarYawGroup.add(mortarPitchGroup);
+
+// Smoothbore 81mm Barrel + Cooling Rings + Muzzle Ring
+const barrelLen = 1.45;
+const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.062, barrelLen, 20), steelMat);
+barrel.position.y = barrelLen / 2;
+barrel.castShadow = true;
+barrel.userData = { interact: 'mortar' };
+mortarPitchGroup.add(barrel);
+interactables.push(barrel);
+
+// Bore hole (dark inside)
+const bore = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.05, 16), new THREE.MeshBasicMaterial({ color: 0x050505 }));
+bore.position.y = barrelLen - 0.01;
+mortarPitchGroup.add(bore);
+
+// Muzzle ring & cooling rings
+const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 10, 20), darkSteelMat);
+muzzleRing.rotation.x = Math.PI / 2; muzzleRing.position.y = barrelLen - 0.03;
+mortarPitchGroup.add(muzzleRing);
+for (let i = 0; i < 6; i++) {
+  const cr = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.007, 8, 18), darkSteelMat);
+  cr.rotation.x = Math.PI / 2; cr.position.y = 0.22 + i * 0.05;
+  mortarPitchGroup.add(cr);
+}
+
+// Bipod Assembly
+const bipodGroup = new THREE.Group();
+mortarYawGroup.add(bipodGroup);
+const legGeo = new THREE.CylinderGeometry(0.022, 0.026, 1.15, 10);
+const legL = new THREE.Mesh(legGeo, steelMat);
+legL.position.set(-0.34, 0.52, -0.58); legL.rotation.z = -0.32; legL.rotation.x = 0.18;
+const legR = new THREE.Mesh(legGeo, steelMat);
+legR.position.set(0.34, 0.52, -0.58); legR.rotation.z = 0.32; legR.rotation.x = 0.18;
+const traverseBar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.42, 10), darkSteelMat);
+traverseBar.rotation.z = Math.PI / 2; traverseBar.position.set(0, 0.98, -0.45);
+// Handwheels
+const wheelGeo = new THREE.TorusGeometry(0.065, 0.01, 8, 16);
+const wheelAz = new THREE.Mesh(wheelGeo, darkSteelMat);
+wheelAz.position.set(-0.24, 0.98, -0.45); wheelAz.rotation.y = Math.PI / 2;
+const wheelEl = new THREE.Mesh(wheelGeo, darkSteelMat);
+wheelEl.position.set(0.14, 0.85, -0.48);
+// Optical Dial Sight Unit
+const sightUnit = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.15, 0.11), darkSteelMat);
+sightUnit.position.set(-0.18, 1.08, -0.44);
+sightUnit.userData = { interact: 'sight' };
+interactables.push(sightUnit);
+bipodGroup.add(legL, legR, traverseBar, wheelAz, wheelEl, sightUnit);
+
+// Muzzle Flash Light
+const muzzleFlashLight = new THREE.PointLight(0xffaa44, 0, 18);
+mortarPitchGroup.add(muzzleFlashLight);
+muzzleFlashLight.position.set(0, barrelLen + 0.25, 0);
+
+function updateMortarPose(recoilOffset = 0) {
+  // Azimuth 0° = North (-Z). Three.js rotation.y = -azRad
+  mortarYawGroup.rotation.y = -mortarState.azimuth * Math.PI / 180;
+  // Elevation 90° = vertical (pitch 0), 45° = tilted forward (-Z) by 45° (rotation.x = -45°)
+  const tiltFromVertical = (90 - mortarState.elevation) * Math.PI / 180;
+  mortarPitchGroup.rotation.x = -tiltFromVertical;
+  mortarPitchGroup.position.y = 0.12 - recoilOffset;
+}
+updateMortarPose();
+
+// ============================================================================
+// 5. SIX DISTINCT ENEMY BASES (MARKAS MUSUH)
+// ============================================================================
+const enemyBases = [];
+const BASE_SPECS = [
+  { name: 'M-1', az: 18,  dist: 225 },
+  { name: 'M-2', az: 72,  dist: 380 },
+  { name: 'M-3', az: 138, dist: 510 },
+  { name: 'M-4', az: 208, dist: 645 },
+  { name: 'M-5', az: 282, dist: 455 },
+  { name: 'M-6', az: 332, dist: 740 }
+];
+
+const tentMat = new THREE.MeshStandardMaterial({ color: 0x4b4a3a, roughness: 0.9 });
+const truckMat = new THREE.MeshStandardMaterial({ color: 0x38422f, roughness: 0.7 });
+const fuelMat = new THREE.MeshStandardMaterial({ color: 0x8a2f24, roughness: 0.6 });
+const flagMat = new THREE.MeshStandardMaterial({ color: 0xcc2222, side: THREE.DoubleSide });
+
+BASE_SPECS.forEach((spec) => {
+  const rad = spec.az * Math.PI / 180;
+  const bx = Math.sin(rad) * spec.dist;
+  const bz = -Math.cos(rad) * spec.dist;
+  const by = getTerrainHeight(bx, bz);
+
+  const group = new THREE.Group();
+  group.position.set(bx, by, bz);
+
+  // Command tent
+  const tent = new THREE.Mesh(new THREE.ConeGeometry(4.5, 3.6, 4), tentMat);
+  tent.position.set(0, 1.8, 0); tent.rotation.y = Math.PI / 4;
+  group.add(tent);
+
+  // Sandbag bunker
+  const bunker = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.2, 4.2), sandbagMat);
+  bunker.position.set(6.5, 1.1, -3.0);
+  group.add(bunker);
+
+  // Radio tower
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.6, 13, 6), poleMat);
+  tower.position.set(-5.5, 6.5, -4.5);
+  group.add(tower);
+
+  // Military truck
+  const truckBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 6.2), truckMat);
+  truckBody.position.set(-4.5, 1.3, 4.8);
+  group.add(truckBody);
+
+  // Fuel/Ammo crates
+  const fuel = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.4, 2.4), fuelMat);
+  fuel.position.set(4.5, 0.7, 4.2);
+  group.add(fuel);
+
+  // Fluttering Red Flag
+  const fPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 9.5, 6), poleMat);
+  fPole.position.set(0, 4.75, -6.0);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.8), flagMat);
+  flag.position.set(1.6, 8.6, -6.0);
+  group.add(fPole, flag);
+
+  scene.add(group);
+  enemyBases.push({
+    name: spec.name, x: bx, y: by, z: bz,
+    destroyed: false, group, flag
+  });
+});
+
+// ============================================================================
+// 6. ORGANIC ARTICULATED 3D FIRST-PERSON HANDS (NON-BLOCKY)
+// ============================================================================
+const fpHandsGroup = new THREE.Group();
+camera.add(fpHandsGroup);
+
+function createOrganicHand(isRight) {
+  const s = isRight ? 1 : -1;
+  const handRoot = new THREE.Group();
+
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3b442d, roughness: 0.9 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xc29572, roughness: 0.75 });
+  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x2b3024, roughness: 0.82 });
+
+  // Forearm (rolled sleeve)
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.24, 14), sleeveMat);
+  sleeve.rotation.x = Math.PI / 2;
+  sleeve.position.set(0, -0.01, 0.24);
+  handRoot.add(sleeve);
+
+  // Wrist (tapered cylinder + sphere joint)
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.09, 14), skinMat);
+  wrist.rotation.x = Math.PI / 2;
+  wrist.position.set(0, -0.005, 0.09);
+  handRoot.add(wrist);
+
+  // Sculpted Palm (flattened sphere)
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), gloveMat);
+  palm.scale.set(0.95, 0.45, 1.15);
+  palm.position.set(0, 0, 0.0);
+  handRoot.add(palm);
+
+  // Thumb (2 segments)
+  const thumb1 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.048, 10), gloveMat);
+  thumb1.position.set(-s * 0.046, 0.004, -0.012);
+  thumb1.rotation.z = s * 0.55; thumb1.rotation.x = Math.PI / 2 - 0.35;
+  const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), gloveMat);
+  thumbTip.position.set(-s * 0.062, 0.008, -0.038);
+  handRoot.add(thumb1, thumbTip);
+
+  // 4 Articulated Fingers (multi-jointed cylinders + rounded tips)
+  const fingerOffsets = [-0.032, -0.011, 0.011, 0.031];
+  const fingerLens = [0.068, 0.076, 0.072, 0.058];
+  const fingers = [];
+  for (let i = 0; i < 4; i++) {
+    const fGroup = new THREE.Group();
+    fGroup.position.set(fingerOffsets[i] * s, 0.002, -0.048);
+    const len = fingerLens[i];
+    const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, len * 0.55, 10), gloveMat);
+    seg1.rotation.x = Math.PI / 2; seg1.position.z = -len * 0.27;
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 8, 8), gloveMat);
+    joint.position.z = -len * 0.54;
+    const seg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.009, len * 0.45, 10), gloveMat);
+    seg2.rotation.x = Math.PI / 2 + 0.38;
+    seg2.position.set(0, -0.009, -len * 0.74);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 8, 8), gloveMat);
+    tip.position.set(0, -0.018, -len * 0.94);
+    fGroup.add(seg1, joint, seg2, tip);
+    handRoot.add(fGroup);
+    fingers.push(fGroup);
+  }
+  handRoot.userData.fingers = fingers;
+  return handRoot;
+}
+
+const leftHand = createOrganicHand(false);
+const rightHand = createOrganicHand(true);
+fpHandsGroup.add(leftHand, rightHand);
+
+// Held 81mm Mortar Shell attached to hands
+const heldShell = createShellMesh(2);
+heldShell.visible = false;
+fpHandsGroup.add(heldShell);
+
+// Hand Animation State Machine
+let handState = 'idle'; // 'idle' | 'pickup' | 'holding' | 'ring_snap' | 'loading' | 'ducking' | 'aiming'
+let handTimer = 0;
+let selectedRings = 2;
+let ammoCount = 48;
+
+function setHeldShellRings(n) {
+  selectedRings = n;
+  heldShell.userData.rings.forEach((r, idx) => r.visible = idx < n);
+  document.querySelectorAll('.ring-btn').forEach(b => {
+    b.classList.toggle('selected', parseInt(b.dataset.ring) === n);
+  });
+}
+
+function updateHandAnimation(dt, time) {
+  const breatheX = Math.sin(time * 1.4) * 0.006;
+  const breatheY = Math.cos(time * 2.1) * 0.008;
+
+  if (handState === 'idle') {
+    leftHand.position.lerp(new THREE.Vector3(-0.24 + breatheX, -0.26 + breatheY, -0.34), dt * 8);
+    leftHand.rotation.set(0.18, 0.25, -0.2);
+    rightHand.position.lerp(new THREE.Vector3(0.24 - breatheX, -0.26 + breatheY, -0.34), dt * 8);
+    rightHand.rotation.set(0.18, -0.25, 0.2);
+    heldShell.visible = false;
+  } else if (handState === 'pickup') {
+    handTimer += dt;
+    const t = Math.min(1, handTimer / 0.55);
+    leftHand.position.lerp(new THREE.Vector3(-0.12, -0.18, -0.38), dt * 10);
+    rightHand.position.lerp(new THREE.Vector3(0.16, -0.22 + (1 - t) * -0.15, -0.42), dt * 10);
+    heldShell.visible = t > 0.25;
+    heldShell.position.set(0, -0.14 - (1 - t) * 0.2, -0.44);
+    heldShell.rotation.set(0.2, 0.4, -0.65);
+    if (t >= 1) {
+      handState = 'holding';
+      document.getElementById('ring-menu').classList.add('visible');
+    }
+  } else if (handState === 'holding') {
+    leftHand.position.lerp(new THREE.Vector3(-0.11 + breatheX, -0.15 + breatheY, -0.40), dt * 8);
+    leftHand.rotation.set(0.1, 0.6, -0.4);
+    rightHand.position.lerp(new THREE.Vector3(0.12 - breatheX, -0.18 + breatheY, -0.41), dt * 8);
+    rightHand.rotation.set(0.15, -0.6, 0.35);
+    heldShell.visible = true;
+    heldShell.position.set(0 + breatheX * 0.5, -0.13 + breatheY * 0.5, -0.44);
+    heldShell.rotation.set(0.15, 0.2, -0.68);
+  } else if (handState === 'ring_snap') {
+    handTimer += dt;
+    const t = Math.min(1, handTimer / 0.28);
+    const snap = Math.sin(t * Math.PI);
+    leftHand.position.lerp(new THREE.Vector3(-0.11, -0.15, -0.40), dt * 10);
+    rightHand.position.set(0.11 - snap * 0.07, -0.22 + snap * 0.04, -0.43);
+    heldShell.visible = true;
+    heldShell.position.set(0, -0.13, -0.44);
+    heldShell.rotation.set(0.15, 0.2, -0.68);
+    if (t >= 1) handState = 'holding';
+  } else if (handState === 'loading') {
+    handTimer += dt;
+    const t = Math.min(1, handTimer / 0.85);
+    // Lift and align shell into mortar muzzle, then slide down
+    const slide = t > 0.5 ? (t - 0.5) * 2 : 0;
+    leftHand.position.set(-0.10, -0.05 + (1 - slide) * 0.08, -0.48);
+    rightHand.position.set(0.10, -0.05 + (1 - slide) * 0.08, -0.48);
+    heldShell.visible = t < 0.88;
+    heldShell.position.set(0, 0.04 - slide * 0.28, -0.52);
+    heldShell.rotation.set(0.12, 0, 0);
+    if (t >= 0.5 && t - dt < 0.5) sfx.playBarrelSlide();
+    if (t >= 1) {
+      handState = 'ducking';
+      handTimer = 0;
+      fireMortarShell();
+    }
+  } else if (handState === 'ducking') {
+    handTimer += dt;
+    const t = Math.min(1, handTimer / 0.75);
+    // Rapidly whip both hands back & duck defensively below muzzle
+    leftHand.position.lerp(new THREE.Vector3(-0.34, -0.46, -0.20), dt * 16);
+    rightHand.position.lerp(new THREE.Vector3(0.34, -0.46, -0.20), dt * 16);
+    heldShell.visible = false;
+    if (t >= 1) handState = 'idle';
+  } else if (handState === 'aiming') {
+    leftHand.position.lerp(new THREE.Vector3(-0.18, -0.22, -0.46), dt * 10);
+    rightHand.position.lerp(new THREE.Vector3(0.18, -0.22, -0.46), dt * 10);
+    heldShell.visible = false;
+  }
+}
+
+// ============================================================================
+// 7. LIVE 3D PROJECTILES, EXPLOSIONS & PARTICLE SYSTEM
+// ============================================================================
+const activeShells = [];
+const particles = [];
+let recoilAmt = 0;
+let flashTimer = 0;
+
+function spawnSmokeBurst(pos, count, speed, scale, colorHex, life) {
+  const geo = new THREE.SphereGeometry(scale, 7, 6);
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.78 });
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(geo, mat.clone());
+    m.position.copy(pos);
+    scene.add(m);
+    particles.push({
+      mesh: m,
+      vx: (Math.random() - 0.5) * speed + WIND_VEC.x * 0.35,
+      vy: Math.random() * speed * 0.9 + 1.5,
+      vz: (Math.random() - 0.5) * speed + WIND_VEC.z * 0.35,
+      age: 0, life: life * (0.7 + Math.random() * 0.6),
+      grow: 1.4
+    });
+  }
+}
+
+function fireMortarShell() {
+  if (ammoCount <= 0) return;
+  ammoCount--;
+  document.getElementById('hud-ammo').textContent = `AMUNISI: ${ammoCount}`;
+
+  sfx.playMortarThoom();
+  recoilAmt = 0.14;
+  flashTimer = 0.12;
+  muzzleFlashLight.intensity = 10;
+
+  // Compute muzzle world position
+  const muzzleWorld = new THREE.Vector3(0, barrelLen, 0);
+  mortarPitchGroup.localToWorld(muzzleWorld);
+
+  // Muzzle smoke ring & dust
+  spawnSmokeBurst(muzzleWorld, 16, 4.5, 0.32, 0xd4cfc0, 1.8);
+  spawnSmokeBurst(new THREE.Vector3(0, pitY + 0.15, 0), 12, 3.2, 0.4, 0x7a6c52, 1.4);
+
+  const v0 = RING_VELOCITIES[selectedRings];
+  const azRad = mortarState.azimuth * Math.PI / 180;
+  const elRad = mortarState.elevation * Math.PI / 180;
+  const vh = v0 * Math.cos(elRad);
+
+  const shellMesh = createShellMesh(selectedRings);
+  shellMesh.scale.setScalar(2.0); // Slightly larger for visibility in flight
+  shellMesh.position.copy(muzzleWorld);
+  scene.add(shellMesh);
+
+  activeShells.push({
+    mesh: shellMesh,
+    state: {
+      x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z,
+      vx: Math.sin(azRad) * vh,
+      vy: v0 * Math.sin(elRad),
+      vz: -Math.cos(azRad) * vh
+    }
+  });
+}
+
+function triggerImpact(pos) {
+  const dist = Math.hypot(pos.x, pos.z);
+  const soundDelayMs = (dist / SOUND_SPEED) * 1000;
+  const vol = Math.max(0.18, Math.min(0.9, 260 / Math.max(80, dist)));
+  setTimeout(() => sfx.playExplosion(vol, 650), soundDelayMs);
+
+  // Fireball + dirt fountain + tall lingering smoke column visible through binoculars
+  spawnSmokeBurst(pos, 18, 16, 2.2, 0xff7722, 0.9);
+  spawnSmokeBurst(pos, 22, 12, 2.6, 0x4a3f2f, 2.2);
+  spawnSmokeBurst(new THREE.Vector3(pos.x, pos.y + 4, pos.z), 16, 6, 4.2, 0x2a2a28, 14.0);
+
+  // Crater decal
+  const crater = new THREE.Mesh(
+    new THREE.CircleGeometry(4.5, 16),
+    new THREE.MeshBasicMaterial({ color: 0x1a1712, transparent: true, opacity: 0.75 })
+  );
+  crater.rotation.x = -Math.PI / 2;
+  crater.position.set(pos.x, pos.y + 0.15, pos.z);
+  scene.add(crater);
+
+  // Check enemy base destruction (blast radius 26m)
+  let destroyedCount = 0;
+  enemyBases.forEach(b => {
+    if (!b.destroyed && Math.hypot(pos.x - b.x, pos.z - b.z) < 26) {
+      b.destroyed = true;
+      // Secondary fiery fuel explosion!
+      setTimeout(() => {
+        spawnSmokeBurst(new THREE.Vector3(b.x, b.y + 2, b.z), 24, 18, 3.5, 0xff5511, 1.8);
+        spawnSmokeBurst(new THREE.Vector3(b.x, b.y + 6, b.z), 18, 5, 5.0, 0x181818, 22.0);
+        setTimeout(() => sfx.playExplosion(vol * 0.95, 520), soundDelayMs);
+      }, 350);
+      // Darken & collapse structures
+      b.group.children.forEach(ch => {
+        ch.scale.y *= 0.25;
+        ch.position.y *= 0.25;
+      });
+    }
+    if (b.destroyed) destroyedCount++;
+  });
+  document.getElementById('hud-bases').textContent = `MARKAS: ${destroyedCount} / ${enemyBases.length}`;
+}
+
+// ============================================================================
+// 8. CAMERA CONTROLS, SIGHTING (KEKER), BINOCULARS & RAYCASTING
+// ============================================================================
+let viewMode = 'fps'; // 'fps' | 'sight' | 'bino' | 'map' | 'book'
+let camYaw = 0;
+let camPitch = -0.08;
+let isDragging = false;
+let lastMouseX = 0, lastMouseY = 0;
+const keys = {};
+
+const raycaster = new THREE.Raycaster();
+const crosshairEl = document.getElementById('crosshair');
+
+function setViewMode(mode) {
+  if (viewMode === mode && mode !== 'fps') mode = 'fps';
+  viewMode = mode;
+
+  document.getElementById('sight-overlay').classList.toggle('visible', mode === 'sight');
+  document.getElementById('bino-overlay').classList.toggle('visible', mode === 'bino');
+  document.getElementById('map-overlay').classList.toggle('visible', mode === 'map');
+  document.getElementById('book-overlay').classList.toggle('visible', mode === 'book');
+
+  document.getElementById('btn-map').classList.toggle('active', mode === 'map');
+  document.getElementById('btn-book').classList.toggle('active', mode === 'book');
+  document.getElementById('btn-sight').classList.toggle('active', mode === 'sight');
+  document.getElementById('btn-bino').classList.toggle('active', mode === 'bino');
+
+  crosshairEl.style.display = mode === 'fps' ? 'block' : 'none';
+  fpHandsGroup.visible = (mode === 'fps');
+
+  if (mode === 'bino') {
+    camera.fov = 14;
+    camera.updateProjectionMatrix();
+  } else if (mode === 'sight') {
+    camera.fov = 38;
+    camera.updateProjectionMatrix();
+    updateSightReadout();
+  } else {
+    camera.fov = 62;
+    camera.updateProjectionMatrix();
+  }
+
+  if (mode === 'map') { sfx.playPaper(); renderTopoMap(); }
+  if (mode === 'book') { sfx.playPaper(); }
+}
+
+function updateSightReadout() {
+  document.getElementById('sight-az-val').textContent = mortarState.azimuth.toFixed(1).padStart(5, '0') + '°';
+  document.getElementById('sight-el-val').textContent = mortarState.elevation.toFixed(1) + '°';
+}
+
+function adjustMortar(type, delta) {
+  if (type === 'az') {
+    mortarState.azimuth = (mortarState.azimuth + delta + 360) % 360;
+  } else {
+    mortarState.elevation = Math.max(45.0, Math.min(85.0, +(mortarState.elevation + delta).toFixed(1)));
+  }
+  updateMortarPose();
+  updateSightReadout();
+  sfx.playClick(1100, 0.025, 0.09);
+}
+
+// Mouse Look & Raycast Clicks
+canvas.addEventListener('mousedown', (e) => {
+  if (viewMode === 'map' || viewMode === 'book') return;
+  isDragging = true;
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+});
+window.addEventListener('mouseup', () => { isDragging = false; });
+window.addEventListener('mousemove', (e) => {
+  if (isDragging && (viewMode === 'fps' || viewMode === 'bino' || viewMode === 'sight')) {
+    const sens = viewMode === 'bino' ? 0.0011 : 0.0032;
+    camYaw -= (e.clientX - lastMouseX) * sens;
+    camPitch = Math.max(-1.1, Math.min(1.1, camPitch - (e.clientY - lastMouseY) * sens));
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  }
+  if (viewMode === 'fps') {
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hits = raycaster.intersectObjects(interactables, false);
+    crosshairEl.classList.toggle('hover-interact', hits.length > 0 && hits[0].distance < 4.5);
+  }
+});
+
+canvas.addEventListener('click', (e) => {
+  if (viewMode !== 'fps') return;
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const hits = raycaster.intersectObjects(interactables, false);
+  if (hits.length > 0 && hits[0].distance < 4.5) {
+    const tag = hits[0].object.userData.interact;
+    if (tag === 'ammo' && handState === 'idle') triggerPickupShell();
+    else if (tag === 'mortar' && handState === 'holding') triggerLoadAndFire();
+    else if (tag === 'sight') setViewMode('sight');
+  }
+});
+
+// Touch look support
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    isDragging = true;
+    lastMouseX = e.touches[0].clientX;
+    lastMouseY = e.touches[0].clientY;
+  }
+}, { passive: true });
+canvas.addEventListener('touchmove', (e) => {
+  if (isDragging && e.touches.length === 1 && (viewMode === 'fps' || viewMode === 'bino')) {
+    const sens = viewMode === 'bino' ? 0.0014 : 0.004;
+    camYaw -= (e.touches[0].clientX - lastMouseX) * sens;
+    camPitch = Math.max(-1.1, Math.min(1.1, camPitch - (e.touches[0].clientY - lastMouseY) * sens));
+    lastMouseX = e.touches[0].clientX;
+    lastMouseY = e.touches[0].clientY;
+  }
+}, { passive: true });
+canvas.addEventListener('touchend', () => { isDragging = false; });
+
+function triggerPickupShell() {
+  if (ammoCount <= 0 || handState !== 'idle') return;
+  sfx.playMetalPickup();
+  handState = 'pickup';
+  handTimer = 0;
+}
+
+function triggerLoadAndFire() {
+  if (handState !== 'holding') return;
+  document.getElementById('ring-menu').classList.remove('visible');
+  handState = 'loading';
+  handTimer = 0;
+}
+
+// Keyboard Shortcuts
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;
+  keys[e.code] = true;
+  if (e.code === 'KeyM') setViewMode('map');
+  if (e.code === 'KeyB') setViewMode('book');
+  if (e.code === 'KeyQ') setViewMode('sight');
+  if (e.code === 'KeyE') setViewMode('bino');
+  if (e.code === 'KeyR') {
+    if (viewMode !== 'fps') setViewMode('fps');
+    triggerPickupShell();
+  }
+  if (e.code === 'Escape') setViewMode('fps');
+
+  // Arrow keys in sight mode
+  if (viewMode === 'sight') {
+    const step = e.shiftKey ? 0.1 : 1.0;
+    if (e.code === 'ArrowLeft') adjustMortar('az', -step);
+    if (e.code === 'ArrowRight') adjustMortar('az', step);
+    if (e.code === 'ArrowUp') adjustMortar('el', step);
+    if (e.code === 'ArrowDown') adjustMortar('el', -step);
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+// HUD & Sight Buttons
+document.getElementById('btn-start').addEventListener('click', () => {
+  sfx.init();
+  document.getElementById('title-screen').classList.add('hidden');
+});
+document.getElementById('btn-map').addEventListener('click', () => setViewMode('map'));
+document.getElementById('btn-book').addEventListener('click', () => setViewMode('book'));
+document.getElementById('btn-sight').addEventListener('click', () => setViewMode('sight'));
+document.getElementById('btn-bino').addEventListener('click', () => setViewMode('bino'));
+document.getElementById('btn-ammo').addEventListener('click', () => {
+  if (viewMode !== 'fps') setViewMode('fps');
+  triggerPickupShell();
+});
+document.getElementById('map-close').addEventListener('click', () => setViewMode('fps'));
+document.getElementById('book-close').addEventListener('click', () => setViewMode('fps'));
+
+document.querySelectorAll('.ring-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const r = parseInt(btn.dataset.ring);
+    setHeldShellRings(r);
+    sfx.playRingSnap();
+    handState = 'ring_snap';
+    handTimer = 0;
+  });
+});
+document.getElementById('btn-load-fire').addEventListener('click', triggerLoadAndFire);
+document.getElementById('btn-put-back').addEventListener('click', () => {
+  document.getElementById('ring-menu').classList.remove('visible');
+  handState = 'idle';
+});
+document.querySelectorAll('.dial-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    adjustMortar(btn.dataset.adj, parseFloat(btn.dataset.step));
+  });
+});
+
+// ============================================================================
+// 9. TOPOGRAPHIC MAP (SKALA 1:10) + DRAGGABLE/ROTATABLE RULER & PROTRACTOR
+// ============================================================================
+const mapCanvas = document.getElementById('map-canvas');
+const mctx = mapCanvas.getContext('2d');
+
+// Pre-render topographic base map (1600m x 1600m -> 1000x1000 offscreen canvas)
+const topoOffscreen = document.createElement('canvas');
+topoOffscreen.width = 1000;
+topoOffscreen.height = 1000;
+const tctx = topoOffscreen.getContext('2d');
+
+function generateTopoBase() {
+  const w = 1000, h = 1000;
+  const img = tctx.createImageData(w, h);
+  const heights = new Float32Array(w * h);
+
+  for (let py = 0; py < h; py++) {
+    const wz = ((py / h) - 0.5) * WORLD_SIZE;
+    for (let px = 0; px < w; px++) {
+      const wx = ((px / w) - 0.5) * WORLD_SIZE;
+      const elev = getTerrainHeight(wx, wz);
+      heights[py * w + px] = elev;
+
+      // Paper-tone hypsometric shading
+      const norm = Math.max(0, Math.min(1, (elev - 5) / 70));
+      const r = Math.floor(218 - norm * 42);
+      const g = Math.floor(208 - norm * 46);
+      const b = Math.floor(172 - norm * 52);
+      const idx = (py * w + px) * 4;
+      img.data[idx] = r; img.data[idx + 1] = g; img.data[idx + 2] = b; img.data[idx + 3] = 255;
+    }
+  }
+  tctx.putImageData(img, 0, 0);
+
+  // Draw contour lines every 10m
+  tctx.fillStyle = 'rgba(72, 56, 36, 0.55)';
+  for (let py = 1; py < h - 1; py++) {
+    for (let px = 1; px < w - 1; px++) {
+      const c = Math.floor(heights[py * w + px] / 10);
+      if (c !== Math.floor(heights[py * w + px + 1] / 10) ||
+          c !== Math.floor(heights[(py + 1) * w + px] / 10)) {
+        tctx.fillRect(px, py, 1.2, 1.2);
+      }
+    }
+  }
+
+  // Grid lines every 100m (10 cm on 1:10 scale)
+  tctx.strokeStyle = 'rgba(55, 62, 50, 0.25)';
+  tctx.lineWidth = 1;
+  for (let m = -800; m <= 800; m += 100) {
+    const p = ((m / WORLD_SIZE) + 0.5) * w;
+    tctx.beginPath(); tctx.moveTo(p, 0); tctx.lineTo(p, h); tctx.stroke();
+    tctx.beginPath(); tctx.moveTo(0, p); tctx.lineTo(w, p); tctx.stroke();
+  }
+
+  // Altitude spot labels
+  tctx.fillStyle = '#3d301e';
+  tctx.font = 'bold 11px Courier New';
+  for (let gz = -650; gz <= 650; gz += 160) {
+    for (let gx = -650; gx <= 650; gx += 160) {
+      const px = ((gx / WORLD_SIZE) + 0.5) * w;
+      const py = ((gz / WORLD_SIZE) + 0.5) * h;
+      const alt = Math.round(getTerrainHeight(gx, gz));
+      tctx.fillText(alt + 'm', px + 3, py - 3);
+    }
+  }
+}
+generateTopoBase();
+
+// Map pan/zoom & Physical Ruler/Protractor state (in world meters!)
+const mapView = { zoom: 1.0, panX: 0, panY: 0 };
+const ruler = {
+  wx: 0, wz: 0,      // Pivot in world meters
+  angleRad: 0.35,    // 0 = North (-Z), clockwise
+  draggingPivot: false,
+  draggingArm: false
+};
+let mapPanning = false, mapLastX = 0, mapLastY = 0;
+
+function worldToMapScreen(wx, wz) {
+  const cx = mapCanvas.width / 2 + mapView.panX;
+  const cy = mapCanvas.height / 2 + mapView.panY;
+  const pxPerMeter = (Math.min(mapCanvas.width, mapCanvas.height) / WORLD_SIZE) * mapView.zoom;
+  return { x: cx + wx * pxPerMeter, y: cy + wz * pxPerMeter, pxPerMeter };
+}
+
+function renderTopoMap() {
+  const rect = mapCanvas.parentElement.getBoundingClientRect();
+  if (mapCanvas.width !== rect.width || mapCanvas.height !== rect.height) {
+    mapCanvas.width = rect.width;
+    mapCanvas.height = rect.height;
+  }
+  mctx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
+
+  const origin = worldToMapScreen(-WORLD_SIZE / 2, -WORLD_SIZE / 2);
+  const drawSize = WORLD_SIZE * origin.pxPerMeter;
+  mctx.drawImage(topoOffscreen, origin.x, origin.y, drawSize, drawSize);
+
+  // Mortar Pit Symbol (Pos Mortir)
+  const mp = worldToMapScreen(0, 0);
+  mctx.save();
+  mctx.strokeStyle = '#1b3d6e'; mctx.fillStyle = '#1b3d6e'; mctx.lineWidth = 2.5;
+  mctx.beginPath(); mctx.arc(mp.x, mp.y, 7, 0, Math.PI * 2); mctx.stroke();
+  mctx.beginPath(); mctx.arc(mp.x, mp.y, 2.5, 0, Math.PI * 2); mctx.fill();
+  mctx.font = 'bold 12px Courier New';
+  mctx.fillText(`POS (${Math.round(pitY)}m)`, mp.x + 10, mp.y + 4);
+  mctx.restore();
+
+  // Enemy Base Markers
+  enemyBases.forEach(b => {
+    const bp = worldToMapScreen(b.x, b.z);
+    mctx.save();
+    mctx.strokeStyle = b.destroyed ? '#555' : '#9e1c1c';
+    mctx.fillStyle = b.destroyed ? '#555' : '#9e1c1c';
+    mctx.lineWidth = 2;
+    mctx.beginPath();
+    mctx.moveTo(bp.x - 6, bp.y - 6); mctx.lineTo(bp.x + 6, bp.y + 6);
+    mctx.moveTo(bp.x + 6, bp.y - 6); mctx.lineTo(bp.x - 6, bp.y + 6);
+    mctx.stroke();
+    mctx.font = 'bold 11px Courier New';
+    mctx.fillText(`${b.name} (${Math.round(b.y)}m)`, bp.x + 9, bp.y + 4);
+    mctx.restore();
+  });
+
+  // Draw Translucent Physical Ruler (cm) + 360° Protractor (deg)
+  // Scale 1:10 -> 1 cm on ruler = 10 meters in world
+  const rp = worldToMapScreen(ruler.wx, ruler.wz);
+  const pxPerCm = rp.pxPerMeter * 10; // 1 cm = 10 m
+  const protRadius = Math.max(58, Math.min(115, 78 * Math.sqrt(mapView.zoom)));
+  const rulerLenPx = 90 * pxPerCm; // 90 cm = 900 m
+
+  mctx.save();
+  mctx.translate(rp.x, rp.y);
+
+  // 360° Protractor Ring (fixed North = 0° at top)
+  mctx.fillStyle = 'rgba(230, 242, 235, 0.28)';
+  mctx.strokeStyle = 'rgba(20, 35, 28, 0.85)';
+  mctx.lineWidth = 1.5;
+  mctx.beginPath(); mctx.arc(0, 0, protRadius, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+
+  // Degree ticks (every 1°, 5°, 10°, labels every 30°)
+  for (let deg = 0; deg < 360; deg++) {
+    const a = (deg - 90) * Math.PI / 180;
+    const is30 = deg % 30 === 0;
+    const is10 = deg % 10 === 0;
+    const is5 = deg % 5 === 0;
+    const inner = is30 ? protRadius - 12 : is10 ? protRadius - 9 : is5 ? protRadius - 6 : protRadius - 3.5;
+    mctx.beginPath();
+    mctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+    mctx.lineTo(Math.cos(a) * protRadius, Math.sin(a) * protRadius);
+    mctx.stroke();
+    if (is30) {
+      mctx.save();
+      mctx.translate(Math.cos(a) * (protRadius - 21), Math.sin(a) * (protRadius - 21));
+      mctx.fillStyle = '#122119';
+      mctx.font = 'bold 10px Courier New';
+      mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+      mctx.fillText(String(deg), 0, 0);
+      mctx.restore();
+    }
+  }
+
+  // Rotatable Centimeter Ruler Arm (0 cm to 90 cm)
+  mctx.save();
+  mctx.rotate(ruler.angleRad - Math.PI / 2); // 0 rad = North (-Y)
+  mctx.fillStyle = 'rgba(245, 240, 210, 0.42)';
+  mctx.strokeStyle = 'rgba(25, 30, 22, 0.85)';
+  mctx.lineWidth = 1.4;
+  mctx.fillRect(0, -14, rulerLenPx, 28);
+  mctx.strokeRect(0, -14, rulerLenPx, 28);
+
+  // Center hairline along ruler
+  mctx.strokeStyle = 'rgba(180, 30, 20, 0.75)';
+  mctx.beginPath(); mctx.moveTo(0, 0); mctx.lineTo(rulerLenPx, 0); mctx.stroke();
+
+  // Centimeter & half-cm ticks (0..90 cm)
+  mctx.strokeStyle = '#1a1e16';
+  mctx.fillStyle = '#1a1e16';
+  mctx.font = 'bold 9px Courier New';
+  mctx.textAlign = 'center';
+  for (let cm = 0; cm <= 90; cm++) {
+    const x = cm * pxPerCm;
+    const hTick = (cm % 5 === 0) ? 10 : 6;
+    mctx.beginPath(); mctx.moveTo(x, -14); mctx.lineTo(x, -14 + hTick); mctx.stroke();
+    if (cm > 0 && cm % 5 === 0 && pxPerCm > 2.2) {
+      mctx.fillText(cm + 'cm', x, 10);
+    }
+    // mm ticks when zoomed in
+    if (pxPerCm > 12 && cm < 90) {
+      for (let mm = 1; mm < 10; mm++) {
+        const mx = x + (mm / 10) * pxPerCm;
+        mctx.beginPath(); mctx.moveTo(mx, -14); mctx.lineTo(mx, -14 + (mm === 5 ? 5 : 3)); mctx.stroke();
+      }
+    }
+  }
+  // Outer rotation handle
+  mctx.fillStyle = '#8a2b1f';
+  mctx.beginPath(); mctx.arc(Math.min(rulerLenPx, 220), 0, 6, 0, Math.PI * 2); mctx.fill();
+  mctx.restore();
+
+  // Center pivot handle
+  mctx.fillStyle = '#1d4a7a';
+  mctx.beginPath(); mctx.arc(0, 0, 6, 0, Math.PI * 2); mctx.fill();
+  mctx.restore();
+
+  // Printed Map Stamp: SKALA 1 : 10 + North Arrow + Graphic Scale Bar
+  mctx.save();
+  mctx.fillStyle = 'rgba(224, 212, 178, 0.9)';
+  mctx.strokeStyle = '#3d3422'; mctx.lineWidth = 2;
+  mctx.fillRect(14, 14, 155, 62);
+  mctx.strokeRect(14, 14, 155, 62);
+  mctx.fillStyle = '#241e14';
+  mctx.font = 'bold 15px Oswald, sans-serif';
+  mctx.fillText('SKALA 1 : 10', 24, 36);
+  // Graphic scale bar (10 cm = 100 m)
+  const barW = Math.min(120, 10 * pxPerCm);
+  mctx.fillRect(24, 48, barW, 6);
+  mctx.font = 'bold 10px Courier New';
+  mctx.fillText('0', 24, 68);
+  mctx.fillText('10cm', 24 + barW - 18, 68);
+
+  // North Arrow
+  mctx.translate(mapCanvas.width - 42, mapCanvas.height - 52);
+  mctx.fillStyle = '#241e14';
+  mctx.beginPath(); mctx.moveTo(0, -24); mctx.lineTo(-9, 10); mctx.lineTo(0, 3); mctx.lineTo(9, 10); mctx.closePath(); mctx.fill();
+  mctx.font = 'bold 14px Courier New'; mctx.textAlign = 'center';
+  mctx.fillText('U / 0°', 0, 26);
+  mctx.restore();
+}
+
+// Map & Ruler Mouse Interactions
+mapCanvas.addEventListener('mousedown', (e) => {
+  const rect = mapCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const rp = worldToMapScreen(ruler.wx, ruler.wz);
+  const distPivot = Math.hypot(mx - rp.x, my - rp.y);
+
+  // Check if clicking pivot
+  if (distPivot < 18) {
+    ruler.draggingPivot = true;
+    return;
+  }
+  // Check if clicking along ruler arm
+  const dx = mx - rp.x, dy = my - rp.y;
+  const dirX = Math.sin(ruler.angleRad), dirY = -Math.cos(ruler.angleRad);
+  const proj = dx * dirX + dy * dirY;
+  const perp = Math.abs(dx * (-dirY) + dy * dirX);
+  if (proj > 18 && proj < 90 * rp.pxPerMeter * 10 && perp < 22) {
+    ruler.draggingArm = true;
+    return;
+  }
+  mapPanning = true;
+  mapLastX = mx; mapLastY = my;
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (viewMode !== 'map') return;
+  const rect = mapCanvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const rp = worldToMapScreen(ruler.wx, ruler.wz);
+
+  if (ruler.draggingPivot) {
+    const cx = mapCanvas.width / 2 + mapView.panX;
+    const cy = mapCanvas.height / 2 + mapView.panY;
+    ruler.wx = (mx - cx) / rp.pxPerMeter;
+    ruler.wz = (my - cy) / rp.pxPerMeter;
+    renderTopoMap();
+  } else if (ruler.draggingArm) {
+    ruler.angleRad = Math.atan2(mx - rp.x, -(my - rp.y));
+    renderTopoMap();
+  } else if (mapPanning) {
+    mapView.panX += mx - mapLastX;
+    mapView.panY += my - mapLastY;
+    mapLastX = mx; mapLastY = my;
+    renderTopoMap();
+  }
+});
+window.addEventListener('mouseup', () => {
+  ruler.draggingPivot = false;
+  ruler.draggingArm = false;
+  mapPanning = false;
+});
+mapCanvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  mapView.zoom = Math.max(0.7, Math.min(4.5, mapView.zoom * (e.deltaY < 0 ? 1.15 : 0.87)));
+  renderTopoMap();
+}, { passive: false });
+
+document.getElementById('map-zoom-in').addEventListener('click', () => {
+  mapView.zoom = Math.min(4.5, mapView.zoom * 1.25); renderTopoMap();
+});
+document.getElementById('map-zoom-out').addEventListener('click', () => {
+  mapView.zoom = Math.max(0.7, mapView.zoom * 0.8); renderTopoMap();
+});
+document.getElementById('map-reset-ruler').addEventListener('click', () => {
+  ruler.wx = 0; ruler.wz = 0; ruler.angleRad = 0;
+  mapView.panX = 0; mapView.panY = 0;
+  renderTopoMap();
+});
+
+// ============================================================================
+// 10. FIRING TABLE BOOK ("BUKU TABEL TEMBAK") + NOTEPAD & CALCULATOR
+// ============================================================================
+let savedNotes = '';
+let calcExpr = '0';
+
+function renderBookTab(tabId) {
+  const body = document.getElementById('book-body');
+  if (tabId === 'notes') {
+    body.innerHTML = `
+      <div class="notes-calc-grid">
+        <textarea id="field-notes" spellcheck="false">${savedNotes}</textarea>
+        <div class="calc-box">
+          <div id="calc-display">${calcExpr}</div>
+          <div class="calc-keys">
+            <button class="calc-key clr" data-k="C">C</button>
+            <button class="calc-key" data-k="DEL">⌫</button>
+            <button class="calc-key op" data-k="/">÷</button>
+            <button class="calc-key op" data-k="*">×</button>
+            <button class="calc-key" data-k="7">7</button>
+            <button class="calc-key" data-k="8">8</button>
+            <button class="calc-key" data-k="9">9</button>
+            <button class="calc-key op" data-k="-">-</button>
+            <button class="calc-key" data-k="4">4</button>
+            <button class="calc-key" data-k="5">5</button>
+            <button class="calc-key" data-k="6">6</button>
+            <button class="calc-key op" data-k="+">+</button>
+            <button class="calc-key" data-k="1">1</button>
+            <button class="calc-key" data-k="2">2</button>
+            <button class="calc-key" data-k="3">3</button>
+            <button class="calc-key" data-k=".">.</button>
+            <button class="calc-key" data-k="0">0</button>
+            <button class="calc-key eq" data-k="=">=</button>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('field-notes').addEventListener('input', (e) => { savedNotes = e.target.value; });
+    body.querySelectorAll('.calc-key').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.k;
+        sfx.playClick(1200, 0.02, 0.07);
+        if (k === 'C') calcExpr = '0';
+        else if (k === 'DEL') calcExpr = calcExpr.length > 1 ? calcExpr.slice(0, -1) : '0';
+        else if (k === '=') {
+          try {
+            const safe = calcExpr.replace(/[^0-9+\-*/.]/g, '');
+            const res = Function('"use strict";return (' + safe + ')')();
+            calcExpr = Number.isFinite(res) ? String(+res.toFixed(4)) : 'ERR';
+          } catch { calcExpr = 'ERR'; }
+        } else {
+          calcExpr = (calcExpr === '0' || calcExpr === 'ERR') ? k : calcExpr + k;
+        }
+        document.getElementById('calc-display').textContent = calcExpr;
+      });
+    });
+    return;
+  }
+
+  const ringIdx = parseInt(tabId);
+  const rows = FIRING_TABLES[ringIdx];
+  let html = `<table class="firing-table">
+    <thead>
+      <tr>
+        <th>JARAK (m)</th>
+        <th>ELEVASI (°)</th>
+        <th>WAKTU (dtk)</th>
+        <th>Δ10m TINGGI</th>
+        <th>ANGIN SAMPING (1 m/s)</th>
+        <th>ANGIN DEPAN (1 m/s)</th>
+      </tr>
+    </thead><tbody>`;
+  rows.forEach(r => {
+    html += `<tr>
+      <td><b>${r.range}</b></td>
+      <td>${r.elev}°</td>
+      <td>${r.time}</td>
+      <td>${r.corrH10}</td>
+      <td>${r.corrCW}</td>
+      <td>${r.corrHW}</td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  body.innerHTML = html;
+}
+
+document.querySelectorAll('.book-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.book-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    sfx.playPaper();
+    renderBookTab(tab.dataset.tab);
+  });
+});
+renderBookTab('0');
+
+// ============================================================================
+// 11. MAIN ANIMATION LOOP
+// ============================================================================
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+
+  // WASD slight movement inside Mortar Pit
+  if (viewMode === 'fps') {
+    const moveSpeed = 2.2 * dt;
+    const fwd = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+    const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+    if (keys['KeyW']) camera.position.addScaledVector(fwd, moveSpeed);
+    if (keys['KeyS']) camera.position.addScaledVector(fwd, -moveSpeed);
+    if (keys['KeyD']) camera.position.addScaledVector(right, moveSpeed);
+    if (keys['KeyA']) camera.position.addScaledVector(right, -moveSpeed);
+
+    // Clamp inside circular sandbag pit (radius 2.4m)
+    const distPit = Math.hypot(camera.position.x, camera.position.z);
+    if (distPit > 2.4) {
+      camera.position.x *= 2.4 / distPit;
+      camera.position.z *= 2.4 / distPit;
+    }
+    camera.position.y = pitY + 1.58;
+  }
+
+  // Camera orientation
+  if (viewMode === 'sight') {
+    const azRad = mortarState.azimuth * Math.PI / 180;
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = -azRad;
+    camera.rotation.x = 0.05;
+  } else {
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = camYaw;
+    camera.rotation.x = camPitch;
+  }
+
+  // Update Binoculars Compass Heading
+  if (viewMode === 'bino') {
+    const deg = Math.round(((-camYaw * 180 / Math.PI) % 360 + 360) % 360);
+    const dirs = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
+    const card = dirs[Math.round(deg / 45) % 8];
+    document.getElementById('bino-compass').textContent = `${String(deg).padStart(3, '0')}° ${card}`;
+  }
+
+  // Animate Windsock & Enemy Flags
+  sockSegs.forEach((seg, idx) => {
+    seg.position.x = Math.sin(elapsed * (3 + WIND_SPEED * 0.7) - idx * 0.8) * (0.015 * idx);
+    seg.position.y = -idx * (0.045 / Math.max(0.4, WIND_SPEED * 0.16));
+  });
+  enemyBases.forEach((b, idx) => {
+    if (!b.destroyed) {
+      b.flag.rotation.y = Math.sin(elapsed * 4 + idx) * 0.25;
+    }
+  });
+
+  // Recoil & Muzzle Flash decay
+  if (recoilAmt > 0) {
+    recoilAmt = Math.max(0, recoilAmt - dt * 0.55);
+    updateMortarPose(recoilAmt);
+  }
+  if (flashTimer > 0) {
+    flashTimer -= dt;
+    if (flashTimer <= 0) muzzleFlashLight.intensity = 0;
+  }
+
+  // Update 3D Hands
+  updateHandAnimation(dt, elapsed);
+
+  // Step Live 3D Projectiles (RK4)
+  for (let i = activeShells.length - 1; i >= 0; i--) {
+    const sh = activeShells[i];
+    sh.state = rk4Step(sh.state, dt, WIND_VEC.x, WIND_VEC.z);
+    sh.mesh.position.set(sh.state.x, sh.state.y, sh.state.z);
+    // Align shell nose with velocity vector
+    const velDir = new THREE.Vector3(sh.state.vx, sh.state.vy, sh.state.vz).normalize();
+    sh.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), velDir);
+
+    const groundY = getTerrainHeight(sh.state.x, sh.state.z);
+    if (sh.state.y <= groundY) {
+      triggerImpact(new THREE.Vector3(sh.state.x, groundY, sh.state.z));
+      scene.remove(sh.mesh);
+      activeShells.splice(i, 1);
+    }
+  }
+
+  // Update Smoke & Explosion Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.age += dt;
+    if (p.age >= p.life) {
+      scene.remove(p.mesh);
+      particles.splice(i, 1);
+      continue;
+    }
+    p.mesh.position.x += p.vx * dt;
+    p.mesh.position.y += p.vy * dt;
+    p.mesh.position.z += p.vz * dt;
+    p.vy *= 0.985;
+    const s = 1 + (p.age / p.life) * p.grow;
+    p.mesh.scale.setScalar(s);
+    p.mesh.material.opacity = 0.78 * (1 - p.age / p.life);
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (viewMode === 'map') renderTopoMap();
+});
+
+window.onload = function () {
+  animate();
+};
+</script>
+</body>
+</html>
